@@ -81,6 +81,8 @@ main{flex:1;overflow-y:auto;padding:14px 16px 40px}
 .list-item .val{font-weight:800;font-variant-numeric:tabular-nums}
 .pill{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:999px}
 .pill.on{background:var(--green);color:#04351f}.pill.off{background:#31408f;color:var(--ice)}
+.pill.edit{background:rgba(255,255,255,.09);color:var(--ice)}
+.edit-card{margin-bottom:10px}
 .jsel{display:flex;gap:8px;margin-bottom:12px}
 .jsel .jb{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ice);font-weight:800;font-size:13px;padding:10px;border-radius:10px;cursor:pointer}
 .jsel .jb.on{background:var(--gold);color:var(--deep);border-color:var(--gold)}
@@ -330,12 +332,30 @@ async function saveRound(){
 }
 
 /* ================= ATLETAS ================= */
+const esc=s=>(s||'').replace(/"/g,'&quot;');
 function renderAthletes(){
   const el=document.getElementById('athList');
   if(!ATHLETES.length){el.innerHTML='<div class="empty">Nenhum atleta cadastrado ainda.</div>';return;}
+  const posOpts=(a)=>['linha','goleiro','ambos'].map(p=>`<option value="${p}" ${p===a.posicao?'selected':''}>${p==='linha'?'Linha':p==='goleiro'?'Goleiro':'Linha e goleiro'}</option>`).join('');
   el.innerHTML=ATHLETES.map(a=>`<div class="list-item"><div class="av">${ini(a.nome)}</div>
-    <div class="g"><b>${a.nome}</b><small>${a.posicao}${a.apelido?' · '+a.apelido:''}</small></div>
-    <button class="pill ${a.ativo!==false?'on':'off'}" data-toggle="${a.id}">${a.ativo!==false?'Ativo':'Inativo'}</button></div>`).join('');
+    <div class="g"><b>${a.nome}</b><small>${a.posicao}</small></div>
+    <button class="pill edit" data-edit="${a.id}">Editar</button>
+    <button class="pill ${a.ativo!==false?'on':'off'}" data-toggle="${a.id}">${a.ativo!==false?'Ativo':'Inativo'}</button></div>
+    <div class="card edit-card" id="ep_${a.id}" style="display:none;margin-top:-4px">
+      <label class="inl">Nome</label>
+      <input class="ed-nome" value="${esc(a.nome)}" />
+      <label class="inl" style="margin-top:8px">Posição</label>
+      <div class="row2"><select class="ed-pos">${posOpts(a)}</select><button class="btn sm green" data-save="${a.id}">Salvar</button></div>
+    </div>`).join('');
+}
+async function saveAthlete(id){
+  const ep=document.getElementById('ep_'+id);
+  const nome=ep.querySelector('.ed-nome').value.trim(), posicao=ep.querySelector('.ed-pos').value;
+  if(!nome){toast('Nome não pode ficar vazio',true);return;}
+  try{ await api(`athletes?id=eq.${id}`,{method:'PATCH',body:{nome,posicao}});
+    const a=ATHLETES.find(x=>x.id===id); if(a){a.nome=nome;a.posicao=posicao;}
+    ATHLETES.sort((x,y)=>x.nome.localeCompare(y.nome)); renderAthletes(); toast('Atleta atualizado ✓');
+  }catch(e){toast('Erro ao salvar',true);console.error(e);}
 }
 async function addAthlete(){
   const nome=document.getElementById('naNome').value.trim();
@@ -457,6 +477,8 @@ document.addEventListener('click',e=>{
   const rb=e.target.closest('.res button[data-r]');
   if(rb){const id=rb.closest('.res').dataset.res;L[id].resultado=rb.dataset.r;rb.parentElement.querySelectorAll('button').forEach(x=>x.classList.remove('on'));rb.classList.add('on');return;}
   const tg=e.target.closest('[data-toggle]'); if(tg){toggleAthlete(tg.dataset.toggle);return;}
+  const ed=e.target.closest('[data-edit]'); if(ed){const ep=document.getElementById('ep_'+ed.dataset.edit); if(ep) ep.style.display=(ep.style.display==='none'?'block':'none'); return;}
+  const sv=e.target.closest('[data-save]'); if(sv){saveAthlete(sv.dataset.save);return;}
   const pay=e.target.closest('[data-pay]'); if(pay){payFine(pay.dataset.pay,+pay.dataset.val,pay.dataset.nome);return;}
 });
 document.addEventListener('change',e=>{
