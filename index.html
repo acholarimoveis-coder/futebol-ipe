@@ -112,6 +112,20 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
 .live.stale{color:var(--ice-dim)}
 .live.stale i{background:var(--ice-dim);animation:none}
 @keyframes lp{0%{box-shadow:0 0 0 0 rgba(59,224,138,.6)}70%{box-shadow:0 0 0 7px rgba(59,224,138,0)}100%{box-shadow:0 0 0 0 rgba(59,224,138,0)}}
+.cap-rank{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:700;margin:8px 2px 14px;display:flex;align-items:center;gap:7px}
+.cap-rank .crown{width:16px;height:16px}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:9px;align-items:end;margin-bottom:18px}
+.pod{position:relative;background:linear-gradient(135deg,#0b2296,#061667);border:1px solid var(--navy-line);border-radius:14px;padding:20px 8px 13px;text-align:center;min-width:0}
+.pod .medal{position:absolute;top:-11px;left:50%;transform:translateX(-50%);min-width:24px;height:24px;padding:0 7px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#04351f;font-family:'Anton'}
+.pod.p1{padding-top:26px;transform:translateY(-8px);border-color:var(--gold)}
+.pod.p1 .medal{background:var(--gold)}.pod.p2 .medal{background:var(--silver)}.pod.p3 .medal{background:var(--bronze)}
+.pod .av{width:46px;height:46px;border-radius:50%;margin:0 auto 8px;background:var(--navy);border:2px solid var(--navy-line);display:grid;place-items:center;font-family:'Anton';font-size:17px;color:#fff}
+.pod.p1 .av{width:56px;height:56px;border-color:var(--gold);box-shadow:0 0 0 4px rgba(246,196,69,.12)}
+.pod .nm{font-size:12.5px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pod .vl{font-family:'Anton';font-size:23px;margin-top:3px;line-height:1}
+.pod .un{font-size:9px;color:var(--ice);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+.fab{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));right:max(16px, calc(50% - 240px + 16px));z-index:26;background:#25D366;color:#062e16;border:none;border-radius:14px;padding:11px 15px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:pointer}
+.fab svg{width:18px;height:18px}
 .err{background:rgba(255,94,108,.12);border:1px solid rgba(255,94,108,.4);color:#ffd7db;border-radius:13px;padding:14px 16px;font-size:13px;line-height:1.6;margin:8px 0}
 .err b{color:#fff}
 .load{text-align:center;color:var(--ice);padding:60px 20px;font-size:14px}
@@ -151,6 +165,7 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
     <button class="nav-i" data-scr="caixa"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M16 15h2"/></svg>Caixa</button>
     <button class="nav-i" data-scr="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
   </nav>
+  <button class="fab" id="fab" aria-label="Compartilhar ranking"><svg viewBox="0 0 24 24" fill="none" stroke="#062e16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartilhar</button>
 </div>
 
 <script>
@@ -232,17 +247,24 @@ function renderSegs(){const el=document.getElementById('segs');el.innerHTML='';
     b.onclick=()=>{curRank=R.k;renderSegs();renderRanking();};el.appendChild(b);});}
 
 function renderRanking(){
-  const R=RANKS.find(x=>x.k===curRank), list=rankBy(R.k), mv=movement(R.k), L=list[0];
+  const R=RANKS.find(x=>x.k===curRank), list=rankBy(R.k), mv=movement(R.k);
   const leadEl=document.getElementById('leader'), rowsEl=document.getElementById('rows');
   if(!list.length){ leadEl.innerHTML=''; rowsEl.innerHTML=EMPTY('Ainda sem dados', 'Assim que a primeira rodada for lançada no painel, o ranking aparece aqui.'); return; }
-  leadEl.innerHTML=`<div class="leader">
-    <div class="cap"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> ${R.cap}</div>
-    <div class="who"><div class="ava">${ini(L.a.nome)}</div>
-      <div class="nm"><b>${L.a.nome}</b><small>${R.sub(L.ag)}</small></div>
-      <div class="big"><div class="n">${R.val(L.ag)}</div><div class="u">${R.unit}</div></div></div></div>`;
+  // pódio (top 3) — ordem visual: 2º, 1º, 3º
+  const top=list.slice(0,3);
+  const short=a=>a.apelido||a.nome.split(' ')[0];
+  const podCol=(it)=> it? `<div class="pod p${it.pos}">
+      <div class="medal">${it.pos}º</div>
+      <div class="av">${ini(it.a.nome)}</div>
+      <div class="nm">${short(it.a)}</div>
+      <div class="vl">${R.val(it.ag)}</div><div class="un">${R.unit}</div>
+    </div>` : `<div class="pod" style="opacity:.3"></div>`;
+  leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${R.t}</div>
+    <div class="podium">${podCol(top[1])}${podCol(top[0])}${podCol(top[2])}</div>`;
+  // lista a partir do 4º lugar
   rowsEl.innerHTML='';
-  list.forEach(it=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
-    const row=document.createElement('div');row.className='row'+(it.pos<=3?' top'+it.pos:'');
+  list.slice(3).forEach(it=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
+    const row=document.createElement('div');row.className='row';
     row.innerHTML=`<div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
       <div class="meta"><b>${it.a.nome}</b><small>${R.sub(it.ag)}</small></div>
       <div class="val">${R.val(it.ag)}<small>${R.unit}</small></div>
@@ -385,8 +407,59 @@ document.getElementById('nav').addEventListener('click',e=>{const b=e.target.clo
   document.querySelectorAll('.nav-i').forEach(x=>x.classList.remove('active'));b.classList.add('active');
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('s-'+b.dataset.scr).classList.add('active');document.querySelector('main').scrollTo({top:0});
-  renderTab(b.dataset.scr);});
+  renderTab(b.dataset.scr);
+  document.getElementById('fab').style.display=(b.dataset.scr==='ranking')?'flex':'none';});
 document.getElementById('search').addEventListener('input',e=>renderAtletas(e.target.value));
+
+/* ===== Compartilhar ranking (imagem + WhatsApp) ===== */
+function roundRect(x,rx,ry,w,h,r){x.beginPath();x.moveTo(rx+r,ry);x.arcTo(rx+w,ry,rx+w,ry+h,r);x.arcTo(rx+w,ry+h,rx,ry+h,r);x.arcTo(rx,ry+h,rx,ry,r);x.arcTo(rx,ry,rx+w,ry,r);x.closePath();}
+function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
+async function drawShareCanvas(){
+  const R=RANKS.find(x=>x.k===curRank), list=rankBy(R.k).slice(0,10);
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a29c0');g.addColorStop(.5,'#00168E');g.addColorStop(1,'#00093A');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  try{const img=new Image();img.src='./logo.png';await img.decode();const s=150;x.drawImage(img,(W-s)/2,56,s,s);}catch(e){}
+  x.textAlign='center';
+  x.fillStyle='#fff';x.font="700 34px Inter, Arial, sans-serif";x.fillText('FUTEBOL CLUBE DO IPÊ',W/2,258);
+  x.fillStyle='#9fb4ff';x.font="700 22px Inter, Arial, sans-serif";x.fillText('Grupo dos Sócios',W/2,294);
+  x.fillStyle='#F6C445';x.font="400 54px Anton, 'Arial Black', sans-serif";x.fillText('RANKING '+R.t.toUpperCase(),W/2,372);
+  let y=470;
+  list.forEach((it,i)=>{const pos=i+1;
+    x.fillStyle=pos<=3?'rgba(246,196,69,.10)':'rgba(255,255,255,.05)';roundRect(x,70,y-42,W-140,72,14);x.fill();
+    x.textAlign='left';
+    x.fillStyle=pos===1?'#F6C445':pos===2?'#CBD5F5':pos===3?'#E1936A':'#AEBBF2';
+    x.font="400 42px Anton, 'Arial Black', sans-serif";x.fillText(pos,104,y+8);
+    x.fillStyle='#fff';x.font="700 34px Inter, Arial, sans-serif";x.fillText(trunc(it.a.nome,20),190,y+7);
+    x.textAlign='right';x.fillStyle='#fff';x.font="400 42px Anton, 'Arial Black', sans-serif";x.fillText(R.val(it.ag),W-150,y+8);
+    x.fillStyle='#9fb4ff';x.font="700 15px Inter, Arial, sans-serif";x.fillText(R.unit,W-92,y+6);
+    y+=84;});
+  x.textAlign='center';x.fillStyle='rgba(255,255,255,.75)';x.font="700 26px Inter, Arial, sans-serif";
+  x.fillText('futebolipe.vercel.app',W/2,H-46);
+  return c;
+}
+function buildShareText(){
+  const R=RANKS.find(x=>x.k===curRank), list=rankBy(R.k).slice(0,10), medal=['🥇','🥈','🥉'];
+  const lines=list.map((it,i)=>`${medal[i]||(i+1)+'.'} ${it.a.nome} — ${R.val(it.ag)} ${R.unit.toLowerCase()}`);
+  return `🏆 RANKING ${R.t.toUpperCase()} — Futebol do Ipê\n\n${lines.join('\n')}\n\nAcompanhe ao vivo: https://futebolipe.vercel.app`;
+}
+async function shareRanking(){
+  const text=buildShareText();
+  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  let canvas=null; try{ canvas=await drawShareCanvas(); }catch(e){}
+  if(canvas){
+    try{
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      const file=new File([blob],'ranking-ipe.png',{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file],text}); return; }catch(e){ if(e && e.name==='AbortError') return; }
+      }
+      const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='ranking-ipe.png';a.click();
+    }catch(e){}
+  }
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+}
+document.getElementById('fab').addEventListener('click',shareRanking);
 
 boot();
 </script>
