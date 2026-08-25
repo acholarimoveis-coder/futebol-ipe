@@ -1,0 +1,15 @@
+{
+  "name": "Futebol Clube do Ipê",
+  "short_name": "Futebol Ipê",
+  "description": "Ranking do racha do Clube do Ipê — Grupo dos Sócios.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#00093A",
+  "theme_color": "#00168E",
+  "icons": [
+    { "src": "./logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

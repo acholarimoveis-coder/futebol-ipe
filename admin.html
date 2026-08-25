@@ -79,6 +79,9 @@ main{flex:1;overflow-y:auto;padding:14px 16px 40px}
 .list-item .val{font-weight:800;font-variant-numeric:tabular-nums}
 .pill{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:999px}
 .pill.on{background:var(--green);color:#04351f}.pill.off{background:#31408f;color:var(--ice)}
+.jsel{display:flex;gap:8px;margin-bottom:12px}
+.jsel .jb{flex:1;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ice);font-weight:800;font-size:13px;padding:10px;border-radius:10px;cursor:pointer}
+.jsel .jb.on{background:var(--gold);color:var(--deep);border-color:var(--gold)}
 .save-bar{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#00093A 40%);padding:14px 0 calc(10px + env(safe-area-inset-bottom));margin-top:6px}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%) translateY(20px);background:var(--green);color:#04351f;font-weight:800;padding:12px 20px;border-radius:12px;opacity:0;transition:.3s;z-index:50;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -119,6 +122,11 @@ label.inl{font-size:12px;color:var(--ice);font-weight:700;text-transform:upperca
           <select id="roundSel"></select>
           <button class="btn sm ghost" id="btnNewRound">＋ Nova rodada</button>
         </div>
+        <div class="jsel" id="jogoSel">
+          <button class="jb on" data-j="1">Jogo 1</button>
+          <button class="jb" data-j="2">Jogo 2</button>
+        </div>
+        <div class="mut" style="margin:-6px 2px 12px;font-size:11.5px">Use o <b>Jogo 2</b> só quando a rodada tiver dois jogos (muitos atletas).</div>
         <div id="launchList"></div>
         <div class="save-bar" id="saveBar" style="display:none"><button class="btn green" id="btnSaveRound">Salvar rodada</button></div>
       </section>
@@ -192,7 +200,7 @@ const PROJECT="https://atblsxcmmtnnkugetojt.supabase.co";
 const REST=PROJECT+"/rest/v1/";
 const AUTH=PROJECT+"/auth/v1";
 const ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0YmxzeGNtbXRubmt1Z2V0b2p0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NjIzNDgsImV4cCI6MjEwMzIzODM0OH0.A-DyrvCvMjPbF8y6Srb07UVdLLMQ2kCLiQArW3_1Jgo";
-let TOKEN=null, USER=null, TENANT=null, SEASON=null, ATHLETES=[], ROUNDS=[], CURROUND=null, L={};
+let TOKEN=null, USER=null, TENANT=null, SEASON=null, ATHLETES=[], ROUNDS=[], CURROUND=null, CURJOGO=1, L={};
 
 /* storage seguro (não quebra se indisponível) */
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -239,7 +247,7 @@ function renderRoundSel(){
   const s=document.getElementById('roundSel'); s.innerHTML='';
   if(!ROUNDS.length){ s.innerHTML='<option value="">Nenhuma rodada — crie uma</option>'; document.getElementById('launchList').innerHTML='<div class="empty">Crie a primeira rodada para começar a lançar.</div>'; document.getElementById('saveBar').style.display='none'; return; }
   ROUNDS.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent='Rodada '+r.numero+(r.status?' · '+r.status:'');s.appendChild(o);});
-  CURROUND=ROUNDS[ROUNDS.length-1].id; s.value=CURROUND; selectRound(CURROUND);
+  CURROUND=ROUNDS[ROUNDS.length-1].id; s.value=CURROUND; selectRound(CURROUND, CURJOGO);
 }
 async function newRound(){
   if(!SEASON){toast('Sem temporada ativa',true);return;}
@@ -248,9 +256,10 @@ async function newRound(){
     ROUNDS.push(Array.isArray(r)?r[0]:r); renderRoundSel(); toast('Rodada '+num+' criada');
   }catch(e){toast('Erro ao criar rodada',true);console.error(e);}
 }
-async function selectRound(rid){
-  CURROUND=rid; L={};
-  const existing = rid? (await api(`stats?round_id=eq.${rid}&select=*`)||[]) : [];
+async function selectRound(rid, jogo=CURJOGO){
+  CURROUND=rid; CURJOGO=jogo; L={};
+  document.querySelectorAll('#jogoSel .jb').forEach(x=>x.classList.toggle('on',+x.dataset.j===jogo));
+  const existing = rid? (await api(`stats?round_id=eq.${rid}&jogo=eq.${jogo}&select=*`)||[]) : [];
   const byAth={}; existing.forEach(s=>byAth[s.athlete_id]=s);
   ATHLETES.filter(a=>a.ativo!==false).forEach(a=>{
     const e=byAth[a.id];
@@ -293,16 +302,16 @@ function renderLaunch(){
 async function saveRound(){
   if(!CURROUND){toast('Selecione uma rodada',true);return;}
   const rows=ATHLETES.filter(a=>a.ativo!==false && L[a.id] && L[a.id].presente).map(a=>{const s=L[a.id];
-    return {tenant_id:TENANT,round_id:CURROUND,athlete_id:a.id,presente:true,resultado:s.resultado,
+    return {tenant_id:TENANT,round_id:CURROUND,athlete_id:a.id,jogo:CURJOGO,presente:true,resultado:s.resultado,
       gols:s.gols,faltas:s.faltas,amarelos:s.amarelos,azuis:s.azuis,vermelhos:s.vermelhos,
       jogou_no_gol:s.jogou_no_gol,gols_sofridos:s.jogou_no_gol?s.gols_sofridos:0};});
   if(!rows.length){toast('Marque ao menos um atleta como "jogou"',true);return;}
   const semRes=rows.filter(r=>!r.resultado);
   if(semRes.length){toast(semRes.length+' atleta(s) sem resultado (V/E/D)',true);return;}
   try{
-    await api('stats?on_conflict=round_id,athlete_id',{method:'POST',upsert:true,body:rows});
+    await api('stats?on_conflict=round_id,athlete_id,jogo',{method:'POST',upsert:true,body:rows});
     await api(`rounds?id=eq.${CURROUND}`,{method:'PATCH',body:{status:'lancada'}});
-    toast(rows.length+' atletas salvos ✓');
+    toast(rows.length+' atletas salvos (Jogo '+CURJOGO+') ✓');
   }catch(e){toast('Erro ao salvar: '+(e.status||''),true);console.error(e);}
 }
 
@@ -397,7 +406,8 @@ document.getElementById('btnOut').onclick=()=>{store.del('ipe_tok');location.rel
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));document.getElementById('v-'+t.dataset.v).classList.add('on');});
-document.getElementById('roundSel').onchange=e=>selectRound(e.target.value);
+document.getElementById('roundSel').onchange=e=>selectRound(e.target.value, 1);
+document.getElementById('jogoSel').addEventListener('click',e=>{const b=e.target.closest('.jb');if(!b)return;selectRound(CURROUND,+b.dataset.j);});
 document.getElementById('btnNewRound').onclick=newRound;
 document.getElementById('btnSaveRound').onclick=saveRound;
 document.getElementById('btnAddAth').onclick=addAthlete;

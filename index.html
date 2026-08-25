@@ -7,6 +7,11 @@
 <meta name="theme-color" content="#00168E" />
 <link rel="icon" href="./logo.png" />
 <link rel="apple-touch-icon" href="./logo.png" />
+<link rel="manifest" href="./manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Futebol Ipê" />
+<meta name="mobile-web-app-capable" content="yes" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -126,6 +131,33 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
 .pod .un{font-size:9px;color:var(--ice);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
 .fab{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));right:max(16px, calc(50% - 240px + 16px));z-index:26;background:#25D366;color:#062e16;border:none;border-radius:14px;padding:11px 15px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:pointer}
 .fab svg{width:18px;height:18px}
+.ghist{display:flex;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12.5px}
+.ghist:first-child{border-top:none}
+.ghist .gj{font-weight:800;color:var(--gold);min-width:56px}
+.ghist .gd{flex:1;font-weight:600;color:var(--ice)}
+.reminder{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#0b2296,#061667);border:1px solid var(--gold);border-radius:var(--r);padding:16px;margin:6px 0 16px;box-shadow:var(--shadow)}
+.reminder .ri{font-size:30px}
+.reminder .rt{flex:1}
+.reminder .rt b{display:block;font-size:15px}
+.reminder .rt span{color:var(--ice);font-size:13px;font-weight:600}
+.reminder .rc{text-align:center;color:var(--gold);font-size:11px;font-weight:700;line-height:1.3;text-transform:uppercase;letter-spacing:.5px}
+.reminder .rc b{font-family:'Anton';font-size:26px;color:#fff;display:block}
+.install-btn{width:100%;background:#fff;color:var(--navy);border:none;border-radius:13px;padding:15px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
+.install-btn:active{transform:translateY(1px)}
+.mutc{text-align:center;color:var(--ice-dim);font-size:12px;margin-top:8px}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,4,30,.72);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{width:100%;max-width:480px;background:linear-gradient(180deg,#0b1c66,#00093A);border-top-left-radius:22px;border-top-right-radius:22px;border:1px solid var(--navy-line);padding:18px 18px calc(24px + env(safe-area-inset-bottom));animation:up .3s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sheet-h b{font-family:'Anton';font-weight:400;font-size:18px;letter-spacing:.5px;text-transform:uppercase}
+.xclose{background:rgba(255,255,255,.08);border:none;color:#fff;width:32px;height:32px;border-radius:9px;font-size:15px;cursor:pointer}
+.tabs2{display:flex;gap:8px;margin-bottom:16px}
+.t2{flex:1;border:1px solid var(--navy-line);background:rgba(255,255,255,.04);color:var(--ice);font-weight:800;font-size:13px;padding:11px;border-radius:10px;cursor:pointer}
+.t2.on{background:var(--gold);color:var(--navy-deep);border-color:var(--gold)}
+.steps{list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:12px}
+.steps li{counter-increment:st;position:relative;padding-left:40px;font-size:14px;line-height:1.5;color:#eaf0ff}
+.steps li::before{content:counter(st);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--navy-deep);font-weight:800;display:grid;place-items:center;font-size:14px}
 .err{background:rgba(255,94,108,.12);border:1px solid rgba(255,94,108,.4);color:#ffd7db;border-radius:13px;padding:14px 16px;font-size:13px;line-height:1.6;margin:8px 0}
 .err b{color:#fff}
 .load{text-align:center;color:var(--ice);padding:60px 20px;font-size:14px}
@@ -155,6 +187,8 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
     </section>
     <section class="screen" id="s-mais">
       <div class="section-tt" style="margin-top:14px">Enquete</div><div id="poll"></div>
+      <div id="reminder"></div>
+      <div id="installSec"></div>
       <div class="credit">Feito e desenvolvido por <b>Franley Machado</b></div>
     </section>
   </main>
@@ -166,6 +200,24 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
     <button class="nav-i" data-scr="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
   </nav>
   <button class="fab" id="fab" aria-label="Compartilhar ranking"><svg viewBox="0 0 24 24" fill="none" stroke="#062e16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartilhar</button>
+  <div class="modal" id="installModal">
+    <div class="sheet">
+      <div class="sheet-h"><b>Instalar o app</b><button class="xclose" id="closeInstall" aria-label="Fechar">✕</button></div>
+      <div class="tabs2"><button class="t2 on" data-os="ios">iPhone (iOS)</button><button class="t2" data-os="android">Android</button></div>
+      <ol class="steps" id="stepsIos">
+        <li>Abra o app no <b>Safari</b> (não funciona por outros apps).</li>
+        <li>Toque no botão <b>Compartilhar</b> — o quadradinho com uma seta pra cima, na barra de baixo.</li>
+        <li>Deslize e toque em <b>"Adicionar à Tela de Início"</b>.</li>
+        <li>Toque em <b>"Adicionar"</b>. Pronto — o ícone do Ipê aparece na sua tela.</li>
+      </ol>
+      <ol class="steps" id="stepsAndroid" style="display:none">
+        <li>Abra o app no <b>Chrome</b>.</li>
+        <li>Toque no menu <b>⋮</b> (três pontinhos no canto superior direito).</li>
+        <li>Toque em <b>"Instalar app"</b> (ou "Adicionar à tela inicial").</li>
+        <li>Confirme em <b>"Instalar"</b>. Pronto — o ícone vai pra sua tela inicial.</li>
+      </ol>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -196,7 +248,7 @@ function buildAtletas(rows){
     const aid=s.athlete_id;
     if(!map.has(aid)) map.set(aid,{id:aid, nome:s.athletes?.nome||'—', apelido:s.athletes?.apelido||'', posicao:s.athletes?.posicao||'linha', rounds:[]});
     map.get(aid).rounds.push({
-      r:s.rounds?.numero||0, presente:s.presente!==false, resultado:s.resultado,
+      r:s.rounds?.numero||0, jogo:s.jogo||1, presente:s.presente!==false, resultado:s.resultado,
       gols:s.gols||0, faltas:s.faltas||0, amarelos:s.amarelos||0, azuis:s.azuis||0, vermelhos:s.vermelhos||0,
       jogou_no_gol:!!s.jogou_no_gol, gols_sofridos:s.gols_sofridos||0
     });
@@ -234,7 +286,7 @@ const RANKS=[
   {k:'geral',t:'Geral',cap:'Líder do ranking',unit:'PTS',val:a=>a.pontos,sub:a=>`${a.jogos} jogos · ${a.V}V ${a.E}E ${a.D}D`},
   {k:'artilheiros',t:'Artilheiros',cap:'Artilheiro',unit:'GOLS',val:a=>a.gols,sub:a=>`${a.gols} em ${a.jogos} jogos`},
   {k:'goleiros',t:'Goleiros',cap:'Menos vazado',unit:'GOLS SOF.',val:a=>a.gsof,sub:a=>`${a.jgol} jogos no gol`},
-  {k:'faltas',t:'Faltas',cap:'Mais faltoso',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
+  {k:'faltas',t:'Lenhador',cap:'Maior lenhador',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
   {k:'cartoes',t:'Cartões',cap:'Mais cartões',unit:'CARTÕES',val:a=>a.cartoes,sub:a=>`${a.amarelos}A ${a.azuis}Az ${a.vermelhos}V`},
 ];
 let curRank='geral';
@@ -275,18 +327,33 @@ function renderRodadas(){
   const chips=document.getElementById('chips'), cont=document.getElementById('rd-content'); chips.innerHTML='';
   if(!MAXR){ cont.innerHTML=EMPTY('Nenhuma rodada','As rodadas aparecem aqui conforme forem lançadas.'); return; }
   let sel=MAXR;
-  const draw=()=>{[...chips.children].forEach(c=>c.classList.toggle('active',+c.dataset.r===sel));
-    const linhas=ATLETAS.map(a=>{const s=a.rounds.find(x=>x.r===sel&&x.presente);return s?{a,s}:null}).filter(Boolean);
-    const arts=[...linhas].filter(x=>x.s.gols>0).sort((x,y)=>y.s.gols-x.s.gols).slice(0,5);
-    const cards=[...linhas].filter(x=>(x.s.amarelos+x.s.azuis+x.s.vermelhos)>0).slice(0,5);
-    const gk=[...linhas].filter(x=>x.s.jogou_no_gol).sort((x,y)=>x.s.gols_sofridos-y.s.gols_sofridos)[0];
-    const nm=x=>x.a.apelido||x.a.nome;
-    cont.innerHTML=`<div class="rd-card"><h4>Destaques · Rodada ${sel}</h4>
-      ${arts.map(x=>`<div class="hl"><span class="tag gol">GOL</span><b>${nm(x)}</b><span>${x.s.gols} gol${x.s.gols>1?'s':''}</span></div>`).join('')}
-      ${gk?`<div class="hl"><span class="tag">GOL.</span><b>${nm(gk)}</b><span>${gk.s.gols_sofridos} sofrido${gk.s.gols_sofridos!==1?'s':''}</span></div>`:''}
-      ${cards.map(x=>`<div class="hl"><span class="tag card">CARTÃO</span><b>${nm(x)}</b><span>${x.s.amarelos?'🟨':''}${x.s.azuis?'🟦':''}${x.s.vermelhos?'🟥':''}</span></div>`).join('')}
-      ${(!arts.length&&!cards.length&&!gk)?'<div class="empty" style="padding:14px">Sem destaques lançados nesta rodada.</div>':''}
-    </div>`;};
+  const draw=()=>{
+    [...chips.children].forEach(c=>c.classList.toggle('active',+c.dataset.r===sel));
+    const players=ATLETAS.map(a=>{
+      const games=a.rounds.filter(s=>s.r===sel && s.presente).sort((x,y)=>(x.jogo||1)-(y.jogo||1));
+      if(!games.length) return null;
+      const pts=games.reduce((n,s)=>n+(PESOS[s.resultado]||0),0);
+      return {a,games,pts};
+    }).filter(Boolean).sort((x,y)=>y.pts-x.pts || y.games.length-x.games.length);
+    if(!players.length){ cont.innerHTML='<div class="empty" style="padding:24px">Nenhum atleta lançado nesta rodada ainda.</div>'; return; }
+    const two=players.some(p=>p.games.length>1);
+    cont.innerHTML=`<div class="mut" style="margin:2px 2px 12px;font-size:12px;color:var(--ice-dim)">${players.length} atletas jogaram${two?' · rodada com 2 jogos':''}</div>`+
+      players.map(p=>{
+        const tag=p.games.map(g=>'J'+(g.jogo||1)).join('·');
+        const detail=p.games.map(g=>{
+          const ex=[]; if(g.gols)ex.push(g.gols+'⚽'); if(g.jogou_no_gol)ex.push(g.gols_sofridos+' sof.🥅');
+          if(g.faltas)ex.push(g.faltas+' faltas'); if(g.amarelos)ex.push('🟨'); if(g.azuis)ex.push('🟦'); if(g.vermelhos)ex.push('🟥');
+          const rp=PESOS[g.resultado]||0;
+          return `<div class="ghist"><div class="gj">Jogo ${g.jogo||1}</div><div class="gd"><span class="badge-res res-${g.resultado||'E'}">${g.resultado||'-'}</span> +${rp} pts · ${ex.join(' · ')||'sem destaques'}</div></div>`;
+        }).join('');
+        return `<div class="ath rd-player"><div class="ath-head">
+            <div class="ava">${ini(p.a.nome)}</div>
+            <div class="nm"><b>${p.a.nome}</b><small>${tag}${p.a.apelido?' · '+p.a.apelido:''}</small></div>
+            <div class="pts">${p.pts}<small>PTS</small></div></div>
+          <div class="ath-body">${detail}</div></div>`;
+      }).join('');
+    cont.querySelectorAll('.rd-player .ath-head').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('open'));
+  };
   for(let r=1;r<=MAXR;r++){const c=document.createElement('button');c.className='chip';c.dataset.r=r;c.textContent='Rodada '+r;c.onclick=()=>{sel=r;draw();};chips.appendChild(c);}
   draw();
 }
@@ -339,7 +406,7 @@ function showLoading(){document.getElementById('rows').innerHTML='<div class="lo
 // carrega os dados que mudam (stats, caixa, enquete). tenant/temporada já resolvidos no boot.
 async function loadData(){
   if(SEASON){
-    const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
+    const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,jogo,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
     MAXR=0; ATLETAS=buildAtletas(rows);
   }
   CAIXA_ENTRIES=await sb(`cash_entries?tenant_id=eq.${TENANT.id}&order=data.desc,created_at.desc&select=descricao,valor,categoria,data`)||[];
@@ -460,6 +527,36 @@ async function shareRanking(){
   window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
 }
 document.getElementById('fab').addEventListener('click',shareRanking);
+
+/* ===== Instalar (PWA) + Lembrete de fim de temporada ===== */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;});
+function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true;}
+function renderExtras(){
+  const end=new Date('2026-12-15T23:59:59'), now=new Date();
+  const days=Math.ceil((end-now)/86400000);
+  document.getElementById('reminder').innerHTML=`<div class="reminder">
+    <div class="ri">🏁</div>
+    <div class="rt"><b>Final da temporada</b><span>15 de dezembro de 2026</span></div>
+    <div class="rc">${days>0?('faltam<b>'+days+'</b>dias'):(days===0?'é hoje!':'encerrada')}</div></div>`;
+  const sec=document.getElementById('installSec');
+  if(isStandalone()){ sec.innerHTML='<div class="mutc">App instalado ✓ — você já está usando pela tela inicial.</div>'; return; }
+  sec.innerHTML=`<button class="install-btn" id="btnInstall">📲 Instalar na tela inicial</button><div class="mutc">Acesse o ranking com um toque, direto do celular.</div>`;
+  document.getElementById('btnInstall').onclick=async()=>{
+    if(deferredPrompt){ deferredPrompt.prompt(); try{ await deferredPrompt.userChoice; }catch(e){} deferredPrompt=null; return; }
+    openInstall();
+  };
+}
+function setInstallOS(os){
+  document.querySelectorAll('.t2').forEach(b=>b.classList.toggle('on',b.dataset.os===os));
+  document.getElementById('stepsIos').style.display=os==='ios'?'flex':'none';
+  document.getElementById('stepsAndroid').style.display=os==='android'?'flex':'none';
+}
+function openInstall(){ setInstallOS(/android/i.test(navigator.userAgent)?'android':'ios'); document.getElementById('installModal').classList.add('on'); }
+document.getElementById('closeInstall').onclick=()=>document.getElementById('installModal').classList.remove('on');
+document.getElementById('installModal').addEventListener('click',e=>{ if(e.target.id==='installModal') e.currentTarget.classList.remove('on'); });
+document.querySelectorAll('.t2').forEach(b=>b.onclick=()=>setInstallOS(b.dataset.os));
+renderExtras();
 
 boot();
 </script>
