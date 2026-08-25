@@ -35,7 +35,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .topbar img{width:38px;height:38px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
 .topbar .tt{line-height:1}
 .topbar .tt b{font-family:'Anton';font-weight:400;font-size:19px;letter-spacing:.5px;text-transform:uppercase;display:block}
-.topbar .tt span{font-size:11px;color:var(--ice);letter-spacing:2px;text-transform:uppercase;font-weight:600}
+.topbar .tt span{font-size:10px;color:var(--ice);letter-spacing:.6px;text-transform:uppercase;font-weight:600;white-space:nowrap}
 .topbar .season{margin-left:auto;font-size:11px;color:var(--ice);border:1px solid var(--navy-line);padding:6px 10px;border-radius:999px;font-weight:600;white-space:nowrap}
 main{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 16px calc(96px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 .screen{display:none;animation:fade .28s ease}.screen.active{display:block}
@@ -169,7 +169,7 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
 <div class="app">
   <header class="topbar">
     <img src="./logo.png" alt="Clube do Ipê" />
-    <div class="tt"><b>Futebol Ipê</b><span>Grupo dos Sócios</span></div>
+    <div class="tt"><b>Futebol Ipê</b><span>Rachão toda quarta-feira</span></div>
     <div class="rightbar"><div class="season" id="seasonLbl">—</div><span class="live stale" id="live"><i></i><span>conectando</span></span></div>
   </header>
   <main>
@@ -186,7 +186,7 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
       <div class="credit">Cartões viram multa no caixa · Amarelo R$5 · Azul R$8 · Vermelho R$10</div>
     </section>
     <section class="screen" id="s-mais">
-      <div class="section-tt" style="margin-top:14px">Enquete</div><div id="poll"></div>
+      <div class="section-tt" id="pollTitle" style="margin-top:14px">Enquete</div><div id="poll"></div>
       <div id="reminder"></div>
       <div id="installSec"></div>
       <div class="credit">Feito e desenvolvido por <b>Franley Machado</b></div>
@@ -199,7 +199,7 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
     <button class="nav-i" data-scr="caixa"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M16 15h2"/></svg>Caixa</button>
     <button class="nav-i" data-scr="mais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
   </nav>
-  <button class="fab" id="fab" aria-label="Compartilhar ranking"><svg viewBox="0 0 24 24" fill="none" stroke="#062e16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartilhar</button>
+  <button class="fab" id="fab" aria-label="Compartilhar ranking"><svg viewBox="0 0 24 24" fill="none" stroke="#062e16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span id="fabLabel">Compartilhar</span></button>
   <div class="modal" id="installModal">
     <div class="sheet">
       <div class="sheet-h"><b>Instalar o app</b><button class="xclose" id="closeInstall" aria-label="Fechar">✕</button></div>
@@ -311,8 +311,10 @@ function renderRanking(){
       <div class="nm">${short(it.a)}</div>
       <div class="vl">${R.val(it.ag)}</div><div class="un">${R.unit}</div>
     </div>` : `<div class="pod" style="opacity:.3"></div>`;
-  leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${R.t}</div>
+  const podLabel = R.k==='faltas' ? 'os que mais batem' : R.t;
+  leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${podLabel}</div>
     <div class="podium">${podCol(top[1])}${podCol(top[0])}${podCol(top[2])}</div>`;
+  const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar pontuação geral' : 'Compartilhar';
   // lista a partir do 4º lugar
   rowsEl.innerHTML='';
   list.slice(3).forEach(it=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
@@ -390,8 +392,9 @@ function renderCaixa(){
 }
 
 function renderMais(){
-  const el=document.getElementById('poll');
-  if(!POLL){ el.innerHTML=EMPTY('Sem enquete ativa','Quando o admin abrir uma votação, ela aparece aqui.'); return; }
+  const el=document.getElementById('poll'), title=document.getElementById('pollTitle');
+  if(!POLL){ el.innerHTML=''; if(title) title.style.display='none'; return; }
+  if(title) title.style.display='';
   const total=POLL.options.reduce((s,o)=>s+(o.votos||0),0)||1;
   el.innerHTML=`<div class="rd-card"><span class="pill">${POLL.status}</span>
     <h4 style="margin-bottom:12px">${POLL.pergunta}</h4>
@@ -459,7 +462,7 @@ async function boot(){
     SEASON=seas.find(s=>s.status==='ativa')||seas[0]||null;
     document.getElementById('seasonLbl').textContent=SEASON? (SEASON.nome||('Temporada '+SEASON.numero)) : 'Sem temporada';
     await loadData();
-    renderAll(); setLive(true); startLive();
+    renderAll(); renderExtras(); setLive(true); startLive();
     fetch(CONFIG.url+'visits',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({tenant_id:TENANT.id})}).catch(()=>{});
   }catch(e){
     setLive(false);
@@ -532,12 +535,16 @@ document.getElementById('fab').addEventListener('click',shareRanking);
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;});
 function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true;}
+function fmtData(iso){ if(!iso) return null; const m=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const p=iso.split('T')[0].split('-').map(Number); if(p.length<3||!m[p[1]-1]) return null; return p[2]+' de '+m[p[1]-1]+' de '+p[0]; }
 function renderExtras(){
-  const end=new Date('2026-12-15T23:59:59'), now=new Date();
+  const iso=(TENANT&&SEASON&&SEASON.data_final)?SEASON.data_final:'2026-12-15';
+  const label=fmtData(iso)||'15 de dezembro de 2026';
+  const end=new Date(iso.split('T')[0]+'T23:59:59'), now=new Date();
   const days=Math.ceil((end-now)/86400000);
   document.getElementById('reminder').innerHTML=`<div class="reminder">
     <div class="ri">🏁</div>
-    <div class="rt"><b>Final da temporada</b><span>15 de dezembro de 2026</span></div>
+    <div class="rt"><b>Final da temporada</b><span>${label}</span></div>
     <div class="rc">${days>0?('faltam<b>'+days+'</b>dias'):(days===0?'é hoje!':'encerrada')}</div></div>`;
   const sec=document.getElementById('installSec');
   if(isStandalone()){ sec.innerHTML='<div class="mutc">App instalado ✓ — você já está usando pela tela inicial.</div>'; return; }
