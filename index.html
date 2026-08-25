@@ -105,6 +105,13 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
 .empty b{color:var(--ice);display:block;font-size:15px;margin-bottom:4px}
 .pill{display:inline-block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--navy-deep);background:var(--gold);padding:3px 9px;border-radius:999px;margin-bottom:6px}
 .credit{text-align:center;color:var(--ice-dim);font-size:11px;padding:22px 0 8px}.credit b{color:var(--ice)}
+.rightbar{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.rightbar .season{margin-left:0}
+.live{display:flex;align-items:center;gap:6px;font-size:9.5px;color:var(--green);font-weight:800;letter-spacing:1px;text-transform:uppercase}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(59,224,138,.7);animation:lp 1.8s infinite}
+.live.stale{color:var(--ice-dim)}
+.live.stale i{background:var(--ice-dim);animation:none}
+@keyframes lp{0%{box-shadow:0 0 0 0 rgba(59,224,138,.6)}70%{box-shadow:0 0 0 7px rgba(59,224,138,0)}100%{box-shadow:0 0 0 0 rgba(59,224,138,0)}}
 .err{background:rgba(255,94,108,.12);border:1px solid rgba(255,94,108,.4);color:#ffd7db;border-radius:13px;padding:14px 16px;font-size:13px;line-height:1.6;margin:8px 0}
 .err b{color:#fff}
 .load{text-align:center;color:var(--ice);padding:60px 20px;font-size:14px}
@@ -117,7 +124,7 @@ nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-w
   <header class="topbar">
     <img src="./logo.png" alt="Clube do Ipê" />
     <div class="tt"><b>Futebol Ipê</b><span>Grupo dos Sócios</span></div>
-    <div class="season" id="seasonLbl">—</div>
+    <div class="rightbar"><div class="season" id="seasonLbl">—</div><span class="live stale" id="live"><i></i><span>conectando</span></span></div>
   </header>
   <main>
     <section class="screen active" id="s-ranking">
@@ -307,6 +314,51 @@ function renderMais(){
 function showError(html){document.getElementById('leader').innerHTML='';document.getElementById('rows').innerHTML='<div class="err">'+html+'</div>';}
 function showLoading(){document.getElementById('rows').innerHTML='<div class="load"><div class="spin"></div>Carregando o ranking...</div>';}
 
+// carrega os dados que mudam (stats, caixa, enquete). tenant/temporada já resolvidos no boot.
+async function loadData(){
+  if(SEASON){
+    const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
+    MAXR=0; ATLETAS=buildAtletas(rows);
+  }
+  CAIXA_ENTRIES=await sb(`cash_entries?tenant_id=eq.${TENANT.id}&order=data.desc,created_at.desc&select=descricao,valor,categoria,data`)||[];
+  POLL=null;
+  try{
+    const polls=await sb(`polls?tenant_id=eq.${TENANT.id}&status=eq.aberta&order=created_at.desc&limit=1&select=id,pergunta,status`);
+    if(polls.length){ const p=polls[0];
+      const opts=await sb(`poll_options?poll_id=eq.${p.id}&select=id,texto`);
+      for(const o of opts){ const v=await sb(`votes?option_id=eq.${o.id}&select=id`); o.votos=v.length; }
+      POLL={...p, options:opts};
+    }
+  }catch(e){/* enquete é opcional */}
+}
+function activeTab(){const b=document.querySelector('.nav-i.active');return b?b.dataset.scr:'ranking';}
+function renderTab(t){
+  if(t==='ranking') renderRanking();
+  else if(t==='rodadas') renderRodadas();
+  else if(t==='atletas') renderAtletas(document.getElementById('search').value);
+  else if(t==='caixa') renderCaixa();
+  else if(t==='mais') renderMais();
+}
+function renderAll(){ renderRanking(); renderRodadas(); renderAtletas(); renderCaixa(); renderMais(); }
+function setLive(on){const el=document.getElementById('live'); if(!el)return; el.classList.toggle('stale',!on); el.querySelector('span').textContent=on?'ao vivo':'sem conexão';}
+
+// atualização silenciosa: não mostra spinner e não mexe na aba aberta / histórico expandido
+async function refresh(){
+  try{
+    await loadData();
+    const t=activeTab();
+    if(t==='atletas'){ if(!document.querySelector('.ath.open')) renderAtletas(document.getElementById('search').value); }
+    else renderTab(t);
+    setLive(true);
+  }catch(e){ setLive(false); }
+}
+let LIVE_TIMER=null;
+function startLive(){
+  if(LIVE_TIMER) clearInterval(LIVE_TIMER);
+  LIVE_TIMER=setInterval(()=>{ if(!document.hidden) refresh(); }, 30000);      // atualiza a cada 30s
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); }); // e ao voltar pro app
+}
+
 async function boot(){
   renderSegs(); showLoading();
   try{
@@ -317,26 +369,11 @@ async function boot(){
     const seas=await sb(`seasons?tenant_id=eq.${TENANT.id}&order=numero.desc&select=*`);
     SEASON=seas.find(s=>s.status==='ativa')||seas[0]||null;
     document.getElementById('seasonLbl').textContent=SEASON? (SEASON.nome||('Temporada '+SEASON.numero)) : 'Sem temporada';
-
-    if(SEASON){
-      const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
-      ATLETAS=buildAtletas(rows);
-    }
-    CAIXA_ENTRIES=await sb(`cash_entries?tenant_id=eq.${TENANT.id}&order=data.desc,created_at.desc&select=descricao,valor,categoria,data`);
-    // enquete ativa (opcional)
-    try{
-      const polls=await sb(`polls?tenant_id=eq.${TENANT.id}&status=eq.aberta&order=created_at.desc&limit=1&select=id,pergunta,status`);
-      if(polls.length){ const p=polls[0];
-        const opts=await sb(`poll_options?poll_id=eq.${p.id}&select=id,texto`);
-        for(const o of opts){ const v=await sb(`votes?option_id=eq.${o.id}&select=id`); o.votos=v.length; }
-        POLL={...p, options:opts};
-      }
-    }catch(e){/* enquete é opcional */}
-
-    renderRanking(); renderRodadas(); renderAtletas(); renderCaixa(); renderMais();
-    // registra visita (não bloqueia se falhar)
+    await loadData();
+    renderAll(); setLive(true); startLive();
     fetch(CONFIG.url+'visits',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({tenant_id:TENANT.id})}).catch(()=>{});
   }catch(e){
+    setLive(false);
     if(e.status===404 || (e.body&&/relation|does not exist|Could not find/i.test(e.body)))
       showError('<b>Banco ainda não montado.</b> Parece que as tabelas não existem. Abra o Supabase → SQL Editor e rode o script <i>RANKING_IPE_FUTEBOL_esquema_banco.sql</i> (Fase A, Passo 2).');
     else
@@ -347,7 +384,8 @@ async function boot(){
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('.nav-i');if(!b)return;
   document.querySelectorAll('.nav-i').forEach(x=>x.classList.remove('active'));b.classList.add('active');
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  document.getElementById('s-'+b.dataset.scr).classList.add('active');document.querySelector('main').scrollTo({top:0});});
+  document.getElementById('s-'+b.dataset.scr).classList.add('active');document.querySelector('main').scrollTo({top:0});
+  renderTab(b.dataset.scr);});
 document.getElementById('search').addEventListener('input',e=>renderAtletas(e.target.value));
 
 boot();
