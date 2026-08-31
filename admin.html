@@ -277,8 +277,8 @@ async function selectRound(rid, jogo=CURJOGO){
   const byAth={}; existing.forEach(s=>byAth[s.athlete_id]=s);
   ATHLETES.filter(a=>a.ativo!==false).forEach(a=>{
     const e=byAth[a.id];
-    L[a.id]= e? {presente:e.presente!==false,resultado:e.resultado,gols:e.gols||0,faltas:e.faltas||0,amarelos:e.amarelos||0,azuis:e.azuis||0,vermelhos:e.vermelhos||0,jogou_no_gol:!!e.jogou_no_gol,gols_sofridos:e.gols_sofridos||0}
-              : {presente:false,resultado:null,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,jogou_no_gol:false,gols_sofridos:0};
+    L[a.id]= e? {presente:e.presente!==false,resultado:e.resultado,gols:e.gols||0,faltas:e.faltas||0,amarelos:e.amarelos||0,azuis:e.azuis||0,vermelhos:e.vermelhos||0,jogou_no_gol:!!e.jogou_no_gol,gols_sofridos:e.gols_sofridos||0,gol_conta_linha:!!e.gol_conta_linha}
+              : {presente:false,resultado:null,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,jogou_no_gol:false,gols_sofridos:0,gol_conta_linha:(a.posicao!=='goleiro')};
   });
   renderLaunch();
 }
@@ -294,7 +294,7 @@ function renderLaunch(){
   const ativos=ATHLETES.filter(a=>a.ativo!==false);
   if(!ativos.length){ el.innerHTML='<div class="empty">Cadastre atletas na aba "Atletas" primeiro.</div>'; document.getElementById('saveBar').style.display='none'; return; }
   document.getElementById('saveBar').style.display='block';
-  el.innerHTML=ativos.map(a=>{const s=L[a.id]; const gk=(a.posicao==='goleiro'||a.posicao==='ambos');
+  el.innerHTML=ativos.map(a=>{const s=L[a.id]; const gk=true; /* qualquer atleta pode ir pro gol (goleiro emprestado) */
     return `<div class="pl ${s.presente?'playing':''} ${gk&&s.jogou_no_gol?'showgk':''}" id="pl_${a.id}">
       <div class="pl-head"><div class="av">${ini(a.nome)}</div><b>${a.nome}</b>
         <label class="pres"><input type="checkbox" data-pres="${a.id}" ${s.presente?'checked':''}> jogou</label></div>
@@ -311,7 +311,10 @@ function renderLaunch(){
         ${stepper(a.id,'vermelhos','Vermelho','🟥')}
         ${gk?`<div class="stp"><span class="lb">🧤 No gol</span><span class="ctl"><input type="checkbox" data-gk="${a.id}" ${s.jogou_no_gol?'checked':''}></span></div>`:''}
       </div>
-      ${gk?`<div class="gk"><div class="stat-grid">${stepper(a.id,'gols_sofridos','Gols sofridos','🥅')}</div></div>`:''}
+      ${gk?`<div class="gk"><div class="stat-grid">
+        ${stepper(a.id,'gols_sofridos','Gols sofridos','🥅')}
+        <div class="stp"><span class="lb">📊 Pontos p/ Linha</span><span class="ctl"><input type="checkbox" data-glinha="${a.id}" ${s.gol_conta_linha?'checked':''}></span></div>
+      </div><div class="mut" style="font-size:11px;margin-top:6px">Marque se for atleta de <b>linha</b> ajudando no gol (pontos vão pra Linha). Deixe desmarcado se for goleiro de origem.</div></div>`:''}
       </div>
     </div>`;}).join('');
 }
@@ -320,7 +323,8 @@ async function saveRound(){
   const rows=ATHLETES.filter(a=>a.ativo!==false && L[a.id] && L[a.id].presente).map(a=>{const s=L[a.id];
     return {tenant_id:TENANT,round_id:CURROUND,athlete_id:a.id,jogo:CURJOGO,presente:true,resultado:s.resultado,
       gols:s.gols,faltas:s.faltas,amarelos:s.amarelos,azuis:s.azuis,vermelhos:s.vermelhos,
-      jogou_no_gol:s.jogou_no_gol,gols_sofridos:s.jogou_no_gol?s.gols_sofridos:0};});
+      jogou_no_gol:s.jogou_no_gol,gols_sofridos:s.jogou_no_gol?s.gols_sofridos:0,
+      gol_conta_linha:s.jogou_no_gol?!!s.gol_conta_linha:false};});
   if(!rows.length){toast('Marque ao menos um atleta como "jogou"',true);return;}
   const semRes=rows.filter(r=>!r.resultado);
   if(semRes.length){toast(semRes.length+' atleta(s) sem resultado (V/E/D)',true);return;}
@@ -484,6 +488,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const pr=e.target.closest('[data-pres]'); if(pr){const id=pr.dataset.pres;L[id].presente=pr.checked;document.getElementById('pl_'+id).classList.toggle('playing',pr.checked);return;}
   const gk=e.target.closest('[data-gk]'); if(gk){const id=gk.dataset.gk;L[id].jogou_no_gol=gk.checked;document.getElementById('pl_'+id).classList.toggle('showgk',gk.checked);return;}
+  const gl=e.target.closest('[data-glinha]'); if(gl){L[gl.dataset.glinha].gol_conta_linha=gl.checked;return;}
 });
 
 /* auto-login se houver token salvo */

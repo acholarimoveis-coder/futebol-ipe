@@ -250,7 +250,7 @@ function buildAtletas(rows){
     map.get(aid).rounds.push({
       r:s.rounds?.numero||0, jogo:s.jogo||1, presente:s.presente!==false, resultado:s.resultado,
       gols:s.gols||0, faltas:s.faltas||0, amarelos:s.amarelos||0, azuis:s.azuis||0, vermelhos:s.vermelhos||0,
-      jogou_no_gol:!!s.jogou_no_gol, gols_sofridos:s.gols_sofridos||0
+      jogou_no_gol:!!s.jogou_no_gol, gols_sofridos:s.gols_sofridos||0, gol_conta_linha:!!s.gol_conta_linha
     });
     if((s.rounds?.numero||0)>MAXR) MAXR=s.rounds.numero;
   }
@@ -259,9 +259,11 @@ function buildAtletas(rows){
 
 /* agrega um atleta até a rodada maxR (espelha as views) */
 function agg(a, maxR=MAXR){
-  const o={jogos:0,V:0,E:0,D:0,pontos:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,gsof:0,jgol:0};
+  const o={jogos:0,jogos_linha:0,V:0,E:0,D:0,pontos_linha:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,gsof:0,jgol:0};
   for(const s of a.rounds){ if(s.r>maxR||!s.presente) continue;
-    o.jogos++; if(s.resultado){o[s.resultado]++; o.pontos+=PESOS[s.resultado]||0;}
+    o.jogos++;
+    const lineGame = !s.jogou_no_gol || s.gol_conta_linha;   // linha, ou goleiro emprestado (pontos p/ linha)
+    if(lineGame){ o.jogos_linha++; if(s.resultado){o[s.resultado]++; o.pontos_linha+=PESOS[s.resultado]||0;} }
     o.gols+=s.gols; o.faltas+=s.faltas; o.amarelos+=s.amarelos; o.azuis+=s.azuis; o.vermelhos+=s.vermelhos;
     if(s.jogou_no_gol){o.jgol++; o.gsof+=s.gols_sofridos;}
   }
@@ -270,10 +272,10 @@ function agg(a, maxR=MAXR){
 }
 function rankBy(kind, maxR=MAXR){
   let list=ATLETAS.map(a=>({a,ag:agg(a,maxR)}));
-  const cmp={geral:(x,y)=>y.ag.pontos-x.ag.pontos||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
+  const cmp={geral:(x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
     artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>x.ag.gsof-y.ag.gsof||y.ag.jgol-x.ag.jgol,
     faltas:(x,y)=>y.ag.faltas-x.ag.faltas, cartoes:(x,y)=>y.ag.cartoes-x.ag.cartoes}[kind];
-  const filt={geral:x=>x.ag.jogos>0, artilheiros:x=>x.ag.gols>0, goleiros:x=>x.ag.jgol>0, faltas:x=>x.ag.faltas>0, cartoes:x=>x.ag.cartoes>0}[kind];
+  const filt={geral:x=>x.ag.jogos_linha>0, artilheiros:x=>x.ag.gols>0, goleiros:x=>x.ag.jgol>0, faltas:x=>x.ag.faltas>0, cartoes:x=>x.ag.cartoes>0}[kind];
   list=list.filter(filt).sort(cmp); list.forEach((it,i)=>it.pos=i+1); return list;
 }
 function movement(kind){
@@ -283,7 +285,7 @@ function movement(kind){
 
 /* =========================== RENDER =========================== */
 const RANKS=[
-  {k:'geral',t:'Geral',cap:'Líder do ranking',unit:'PTS',val:a=>a.pontos,sub:a=>`${a.jogos} jogos · ${a.V}V ${a.E}E ${a.D}D`},
+  {k:'geral',t:'Linha',cap:'Líder da linha',unit:'PTS',val:a=>a.pontos_linha,sub:a=>`${a.jogos_linha} jogos · ${a.V}V ${a.E}E ${a.D}D`},
   {k:'artilheiros',t:'Artilheiros',cap:'Artilheiro',unit:'GOLS',val:a=>a.gols,sub:a=>`${a.gols} em ${a.jogos} jogos`},
   {k:'goleiros',t:'Goleiros',cap:'Menos vazado',unit:'GOLS SOF.',val:a=>a.gsof,sub:a=>`${a.jgol} jogos no gol`},
   {k:'faltas',t:'Lenhador',cap:'Maior lenhador',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
@@ -314,9 +316,11 @@ function renderRanking(){
   const podLabel = R.k==='faltas' ? 'os que mais batem' : R.t;
   leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${podLabel}</div>
     <div class="podium">${podCol(top[1])}${podCol(top[0])}${podCol(top[2])}</div>`;
-  const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar pontuação geral' : 'Compartilhar';
-  // lista a partir do 4º lugar
+  const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar ranking da linha' : 'Compartilhar';
+  // Goleiros: só o pódio (Top 3), sem lista abaixo
   rowsEl.innerHTML='';
+  if(R.k==='goleiros'){ return; }
+  // lista a partir do 4º lugar
   list.slice(3).forEach(it=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
     const row=document.createElement('div');row.className='row';
     row.innerHTML=`<div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
@@ -334,7 +338,7 @@ function renderRodadas(){
     const players=ATLETAS.map(a=>{
       const games=a.rounds.filter(s=>s.r===sel && s.presente).sort((x,y)=>(x.jogo||1)-(y.jogo||1));
       if(!games.length) return null;
-      const pts=games.reduce((n,s)=>n+(PESOS[s.resultado]||0),0);
+      const pts=games.reduce((n,s)=>n+(((!s.jogou_no_gol||s.gol_conta_linha)?(PESOS[s.resultado]||0):0)),0);
       return {a,games,pts};
     }).filter(Boolean).sort((x,y)=>y.pts-x.pts || y.games.length-x.games.length);
     if(!players.length){ cont.innerHTML='<div class="empty" style="padding:24px">Nenhum atleta lançado nesta rodada ainda.</div>'; return; }
@@ -345,8 +349,10 @@ function renderRodadas(){
         const detail=p.games.map(g=>{
           const ex=[]; if(g.gols)ex.push(g.gols+'⚽'); if(g.jogou_no_gol)ex.push(g.gols_sofridos+' sof.🥅');
           if(g.faltas)ex.push(g.faltas+' faltas'); if(g.amarelos)ex.push('🟨'); if(g.azuis)ex.push('🟦'); if(g.vermelhos)ex.push('🟥');
-          const rp=PESOS[g.resultado]||0;
-          return `<div class="ghist"><div class="gj">Jogo ${g.jogo||1}</div><div class="gd"><span class="badge-res res-${g.resultado||'E'}">${g.resultado||'-'}</span> +${rp} pts · ${ex.join(' · ')||'sem destaques'}</div></div>`;
+          const contaLinha=(!g.jogou_no_gol||g.gol_conta_linha);
+          const rp=contaLinha?(PESOS[g.resultado]||0):0;
+          const ptsTxt = (g.jogou_no_gol&&!g.gol_conta_linha) ? '🧤 no gol' : ('+'+rp+' pts');
+          return `<div class="ghist"><div class="gj">Jogo ${g.jogo||1}</div><div class="gd"><span class="badge-res res-${g.resultado||'E'}">${g.resultado||'-'}</span> ${ptsTxt} · ${ex.join(' · ')||'sem destaques'}</div></div>`;
         }).join('');
         return `<div class="ath rd-player"><div class="ath-head">
             <div class="ava">${ini(p.a.nome)}</div>
@@ -361,8 +367,9 @@ function renderRodadas(){
 }
 
 function renderAtletas(filter=''){
-  const el=document.getElementById('ath-list'); const list=rankBy('geral'); const f=(filter||'').trim().toLowerCase();
+  const el=document.getElementById('ath-list'); const f=(filter||'').trim().toLowerCase();
   if(!ATLETAS.length){ el.innerHTML=EMPTY('Nenhum atleta','Cadastre os atletas no painel para vê-los aqui.'); return; }
+  const list=ATLETAS.map(a=>({a,ag:agg(a)})).sort((x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.gols-x.ag.gols);
   el.innerHTML='';
   list.filter(it=>!f||it.a.nome.toLowerCase().includes(f)||(it.a.apelido||'').toLowerCase().includes(f)).forEach(it=>{
     const a=it.a,ag=it.ag;
@@ -374,7 +381,7 @@ function renderAtletas(filter=''){
     const d=document.createElement('div');d.className='ath';
     d.innerHTML=`<div class="ath-head"><div class="ava">${ini(a.nome)}</div>
       <div class="nm"><b>${a.nome}</b><small>${a.posicao}${a.apelido?' · '+a.apelido:''}</small></div>
-      <div class="pts">${ag.pontos}<small>PTS</small></div></div>
+      <div class="pts">${ag.pontos_linha}<small>PTS</small></div></div>
       <div class="ath-body"><div class="hist">${rows||'<div class="rr">—</div><div class="re">Sem jogos ainda</div>'}</div></div>`;
     d.querySelector('.ath-head').onclick=()=>d.classList.toggle('open'); el.appendChild(d);
   });
@@ -409,7 +416,7 @@ function showLoading(){document.getElementById('rows').innerHTML='<div class="lo
 // carrega os dados que mudam (stats, caixa, enquete). tenant/temporada já resolvidos no boot.
 async function loadData(){
   if(SEASON){
-    const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,jogo,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
+    const rows=await sb(`stats?tenant_id=eq.${TENANT.id}&select=athlete_id,jogo,presente,resultado,gols,faltas,amarelos,azuis,vermelhos,jogou_no_gol,gols_sofridos,gol_conta_linha,rounds!inner(numero,season_id),athletes!inner(nome,apelido,posicao)&rounds.season_id=eq.${SEASON.id}`);
     MAXR=0; ATLETAS=buildAtletas(rows);
   }
   CAIXA_ENTRIES=await sb(`cash_entries?tenant_id=eq.${TENANT.id}&order=data.desc,created_at.desc&select=descricao,valor,categoria,data`)||[];
