@@ -259,9 +259,10 @@ function buildAtletas(rows){
 
 /* agrega um atleta até a rodada maxR (espelha as views) */
 function agg(a, maxR=MAXR){
-  const o={jogos:0,jogos_linha:0,V:0,E:0,D:0,pontos_linha:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,gsof:0,jgol:0};
+  const o={jogos:0,jogos_linha:0,V:0,E:0,D:0,pontos_linha:0,pontos:0,pv:0,pe:0,pd:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,gsof:0,jgol:0};
   for(const s of a.rounds){ if(s.r>maxR||!s.presente) continue;
     o.jogos++;
+    if(s.resultado){ o.pontos+=PESOS[s.resultado]||0; if(s.resultado==='V')o.pv++; else if(s.resultado==='E')o.pe++; else if(s.resultado==='D')o.pd++; }
     const lineGame = !s.jogou_no_gol || s.gol_conta_linha;   // linha, ou goleiro emprestado (pontos p/ linha)
     if(lineGame){ o.jogos_linha++; if(s.resultado){o[s.resultado]++; o.pontos_linha+=PESOS[s.resultado]||0;} }
     o.gols+=s.gols; o.faltas+=s.faltas; o.amarelos+=s.amarelos; o.azuis+=s.azuis; o.vermelhos+=s.vermelhos;
@@ -273,7 +274,7 @@ function agg(a, maxR=MAXR){
 function rankBy(kind, maxR=MAXR){
   let list=ATLETAS.map(a=>({a,ag:agg(a,maxR)}));
   const cmp={geral:(x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
-    artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>x.ag.gsof-y.ag.gsof||y.ag.jgol-x.ag.jgol,
+    artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>y.ag.pontos-x.ag.pontos||x.ag.gsof-y.ag.gsof,
     faltas:(x,y)=>y.ag.faltas-x.ag.faltas, cartoes:(x,y)=>y.ag.cartoes-x.ag.cartoes}[kind];
   const filt={geral:x=>x.ag.jogos_linha>0, artilheiros:x=>x.ag.gols>0, goleiros:x=>x.ag.jgol>0, faltas:x=>x.ag.faltas>0, cartoes:x=>x.ag.cartoes>0}[kind];
   list=list.filter(filt).sort(cmp); list.forEach((it,i)=>it.pos=i+1); return list;
@@ -287,7 +288,7 @@ function movement(kind){
 const RANKS=[
   {k:'geral',t:'Linha',cap:'Líder da linha',unit:'PTS',val:a=>a.pontos_linha,sub:a=>`${a.jogos_linha} jogos · ${a.V}V ${a.E}E ${a.D}D`},
   {k:'artilheiros',t:'Artilheiros',cap:'Artilheiro',unit:'GOLS',val:a=>a.gols,sub:a=>`${a.gols} em ${a.jogos} jogos`},
-  {k:'goleiros',t:'Goleiros',cap:'Menos vazado',unit:'GOLS SOF.',val:a=>a.gsof,sub:a=>`${a.jgol} jogos no gol`},
+  {k:'goleiros',t:'Goleiros',cap:'Ranking dos goleiros',unit:'PTS',val:a=>a.pontos,sub:a=>`${a.pv}V · ${a.pd}D · ${a.gsof} ${a.gsof===1?'gol sofrido':'gols sofridos'}`},
   {k:'faltas',t:'Lenhador',cap:'Maior lenhador',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
   {k:'cartoes',t:'Cartões',cap:'Mais cartões',unit:'CARTÕES',val:a=>a.cartoes,sub:a=>`${a.amarelos}A ${a.azuis}Az ${a.vermelhos}V`},
 ];
@@ -303,8 +304,20 @@ function renderSegs(){const el=document.getElementById('segs');el.innerHTML='';
 function renderRanking(){
   const R=RANKS.find(x=>x.k===curRank), list=rankBy(R.k), mv=movement(R.k);
   const leadEl=document.getElementById('leader'), rowsEl=document.getElementById('rows');
+  const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar ranking da linha' : 'Compartilhar';
   if(!list.length){ leadEl.innerHTML=''; rowsEl.innerHTML=EMPTY('Ainda sem dados', 'Assim que a primeira rodada for lançada no painel, o ranking aparece aqui.'); return; }
-  // pódio (top 3) — ordem visual: 2º, 1º, 3º
+  const rowHtml=(it)=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
+    return `<div class="row${it.pos<=3?' top'+it.pos:''}"><div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
+      <div class="meta"><b>${it.a.nome}</b><small>${R.sub(it.ag)}</small></div>
+      <div class="val">${R.val(it.ag)}<small>${R.unit}</small></div>
+      <div class="mv ${cls}">${sym}${d?Math.abs(d):''}</div></div>`;};
+  // GOLEIROS: lista de pontuação (sem pódio) — V/D/gols sofridos embaixo do nome
+  if(R.k==='goleiros'){
+    leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pontuação dos goleiros</div>`;
+    rowsEl.innerHTML=list.map(rowHtml).join('');
+    return;
+  }
+  // demais rankings: pódio (top 3) — ordem visual: 2º, 1º, 3º
   const top=list.slice(0,3);
   const short=a=>a.apelido||a.nome.split(' ')[0];
   const podCol=(it)=> it? `<div class="pod p${it.pos}">
@@ -316,17 +329,7 @@ function renderRanking(){
   const podLabel = R.k==='faltas' ? 'os que mais batem' : R.t;
   leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${podLabel}</div>
     <div class="podium">${podCol(top[1])}${podCol(top[0])}${podCol(top[2])}</div>`;
-  const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar ranking da linha' : 'Compartilhar';
-  // Goleiros: só o pódio (Top 3), sem lista abaixo
-  rowsEl.innerHTML='';
-  if(R.k==='goleiros'){ return; }
-  // lista a partir do 4º lugar
-  list.slice(3).forEach(it=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
-    const row=document.createElement('div');row.className='row';
-    row.innerHTML=`<div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
-      <div class="meta"><b>${it.a.nome}</b><small>${R.sub(it.ag)}</small></div>
-      <div class="val">${R.val(it.ag)}<small>${R.unit}</small></div>
-      <div class="mv ${cls}">${sym}${d?Math.abs(d):''}</div>`;rowsEl.appendChild(row);});
+  rowsEl.innerHTML=list.slice(3).map(rowHtml).join('');
 }
 
 function renderRodadas(){
