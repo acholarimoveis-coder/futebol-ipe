@@ -259,14 +259,18 @@ function buildAtletas(rows){
 
 /* agrega um atleta até a rodada maxR (espelha as views) */
 function agg(a, maxR=MAXR){
-  const o={jogos:0,jogos_linha:0,V:0,E:0,D:0,pontos_linha:0,pontos:0,pv:0,pe:0,pd:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,gsof:0,jgol:0};
+  const o={jogos:0,jogos_linha:0,V:0,E:0,D:0,pontos_linha:0,gols:0,faltas:0,amarelos:0,azuis:0,vermelhos:0,
+           gsof:0,jgol:0,pontos_gol:0,gv:0,ge:0,gd:0};
   for(const s of a.rounds){ if(s.r>maxR||!s.presente) continue;
     o.jogos++;
-    if(s.resultado){ o.pontos+=PESOS[s.resultado]||0; if(s.resultado==='V')o.pv++; else if(s.resultado==='E')o.pe++; else if(s.resultado==='D')o.pd++; }
     const lineGame = !s.jogou_no_gol || s.gol_conta_linha;   // linha, ou goleiro emprestado (pontos p/ linha)
     if(lineGame){ o.jogos_linha++; if(s.resultado){o[s.resultado]++; o.pontos_linha+=PESOS[s.resultado]||0;} }
     o.gols+=s.gols; o.faltas+=s.faltas; o.amarelos+=s.amarelos; o.azuis+=s.azuis; o.vermelhos+=s.vermelhos;
-    if(s.jogou_no_gol){o.jgol++; o.gsof+=s.gols_sofridos;}
+    // papel de goleiro DE VERDADE: jogou no gol e a pontuação conta para o gol (não é emprestado)
+    if(s.jogou_no_gol && !s.gol_conta_linha){
+      o.jgol++; o.gsof+=s.gols_sofridos;
+      if(s.resultado){ o.pontos_gol+=PESOS[s.resultado]||0; if(s.resultado==='V')o.gv++; else if(s.resultado==='E')o.ge++; else if(s.resultado==='D')o.gd++; }
+    }
   }
   o.cartoes=o.amarelos+o.azuis+o.vermelhos;
   return o;
@@ -274,7 +278,7 @@ function agg(a, maxR=MAXR){
 function rankBy(kind, maxR=MAXR){
   let list=ATLETAS.map(a=>({a,ag:agg(a,maxR)}));
   const cmp={geral:(x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
-    artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>y.ag.pontos-x.ag.pontos||x.ag.gsof-y.ag.gsof,
+    artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>y.ag.pontos_gol-x.ag.pontos_gol||x.ag.gsof-y.ag.gsof,
     faltas:(x,y)=>y.ag.faltas-x.ag.faltas, cartoes:(x,y)=>y.ag.cartoes-x.ag.cartoes}[kind];
   const filt={geral:x=>x.ag.jogos_linha>0, artilheiros:x=>x.ag.gols>0, goleiros:x=>x.ag.jgol>0, faltas:x=>x.ag.faltas>0, cartoes:x=>x.ag.cartoes>0}[kind];
   list=list.filter(filt).sort(cmp); list.forEach((it,i)=>it.pos=i+1); return list;
@@ -288,7 +292,7 @@ function movement(kind){
 const RANKS=[
   {k:'geral',t:'Linha',cap:'Líder da linha',unit:'PTS',val:a=>a.pontos_linha,sub:a=>`${a.jogos_linha} jogos · ${a.V}V ${a.E}E ${a.D}D`},
   {k:'artilheiros',t:'Artilheiros',cap:'Artilheiro',unit:'GOLS',val:a=>a.gols,sub:a=>`${a.gols} em ${a.jogos} jogos`},
-  {k:'goleiros',t:'Goleiros',cap:'Ranking dos goleiros',unit:'PTS',val:a=>a.pontos,sub:a=>`${a.pv}V · ${a.pd}D · ${a.gsof} ${a.gsof===1?'gol sofrido':'gols sofridos'}`},
+  {k:'goleiros',t:'Goleiros',cap:'Ranking dos goleiros',unit:'PTS',val:a=>a.pontos_gol,sub:a=>`${a.gv}V · ${a.gd}D · ${a.gsof} ${a.gsof===1?'gol sofrido':'gols sofridos'}`},
   {k:'faltas',t:'Lenhador',cap:'Maior lenhador',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
   {k:'cartoes',t:'Cartões',cap:'Mais cartões',unit:'CARTÕES',val:a=>a.cartoes,sub:a=>`${a.amarelos}A ${a.azuis}Az ${a.vermelhos}V`},
 ];
