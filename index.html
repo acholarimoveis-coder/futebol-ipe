@@ -65,6 +65,11 @@ main{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 16px calc(96px + env(s
 .row .meta small{color:var(--ice-dim);font-size:11.5px;font-weight:500}
 .row .val{font-family:'Anton';font-size:22px;color:var(--white);font-variant-numeric:tabular-nums}
 .row .val small{font-family:'Inter';font-size:10px;color:var(--ice-dim);font-weight:700;display:block;text-align:right;letter-spacing:.5px;margin-top:-3px}
+.row.fin{border-color:rgba(59,224,138,.38);background:rgba(59,224,138,.07)}
+.row.fin .pos{color:var(--green)}
+.row.fin.top1 .pos{color:var(--gold)}.row.fin.top2 .pos{color:var(--silver)}.row.fin.top3 .pos{color:var(--bronze)}
+.cutline{display:flex;align-items:center;gap:9px;margin:6px 2px 2px;color:var(--green);font-size:9.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;white-space:nowrap}
+.cutline::before,.cutline::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(59,224,138,.45),transparent)}
 .mv{width:20px;text-align:center;font-size:12px;font-weight:800}
 .mv.up{color:var(--green)}.mv.dn{color:var(--red)}.mv.eq{color:var(--ice-dim)}
 .section-tt{font-family:'Anton';font-size:15px;letter-spacing:.5px;text-transform:uppercase;color:var(--ice);margin:22px 2px 12px;font-weight:400}
@@ -277,7 +282,7 @@ function agg(a, maxR=MAXR){
 }
 function rankBy(kind, maxR=MAXR){
   let list=ATLETAS.map(a=>({a,ag:agg(a,maxR)}));
-  const cmp={geral:(x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
+  const cmp={geral:(x,y)=>y.ag.pontos_linha-x.ag.pontos_linha||y.ag.jogos_linha-x.ag.jogos_linha||y.ag.V-x.ag.V||y.ag.gols-x.ag.gols,
     artilheiros:(x,y)=>y.ag.gols-x.ag.gols, goleiros:(x,y)=>y.ag.pontos_gol-x.ag.pontos_gol||x.ag.gsof-y.ag.gsof,
     faltas:(x,y)=>y.ag.faltas-x.ag.faltas, cartoes:(x,y)=>y.ag.cartoes-x.ag.cartoes}[kind];
   const filt={geral:x=>x.ag.jogos_linha>0, artilheiros:x=>x.ag.gols>0, goleiros:x=>x.ag.jgol>0, faltas:x=>x.ag.faltas>0, cartoes:x=>x.ag.cartoes>0}[kind];
@@ -292,7 +297,7 @@ function movement(kind){
 const RANKS=[
   {k:'geral',t:'Linha',cap:'Líder da linha',unit:'PTS',val:a=>a.pontos_linha,sub:a=>`${a.jogos_linha} jogos · ${a.V}V ${a.E}E ${a.D}D`},
   {k:'artilheiros',t:'Artilheiros',cap:'Artilheiro',unit:'GOLS',val:a=>a.gols,sub:a=>`${a.gols} em ${a.jogos} jogos`},
-  {k:'goleiros',t:'Goleiros',cap:'Ranking dos goleiros',unit:'PTS',val:a=>a.pontos_gol,sub:a=>`${a.gv}V · ${a.gd}D · ${a.gsof} ${a.gsof===1?'gol sofrido':'gols sofridos'}`},
+  {k:'goleiros',t:'Goleiros',cap:'Ranking dos goleiros',unit:'PTS',val:a=>a.pontos_gol,sub:a=>`${a.jgol} ${a.jgol===1?'partida':'partidas'} · ${a.gv}V · ${a.ge}E · ${a.gd}D · ${a.gsof} ${a.gsof===1?'gol sofrido':'gols sofridos'} · média ${(a.jgol?(a.gsof/a.jgol):0).toFixed(2).replace('.',',')}/jogo`},
   {k:'faltas',t:'Lenhador',cap:'Maior lenhador',unit:'FALTAS',val:a=>a.faltas,sub:a=>`${a.jogos} jogos`},
   {k:'cartoes',t:'Cartões',cap:'Mais cartões',unit:'CARTÕES',val:a=>a.cartoes,sub:a=>`${a.amarelos}A ${a.azuis}Az ${a.vermelhos}V`},
 ];
@@ -310,8 +315,10 @@ function renderRanking(){
   const leadEl=document.getElementById('leader'), rowsEl=document.getElementById('rows');
   const fl=document.getElementById('fabLabel'); if(fl) fl.textContent = R.k==='geral' ? 'Compartilhar ranking da linha' : 'Compartilhar';
   if(!list.length){ leadEl.innerHTML=''; rowsEl.innerHTML=EMPTY('Ainda sem dados', 'Assim que a primeira rodada for lançada no painel, o ranking aparece aqui.'); return; }
+  const FINALS=18;
   const rowHtml=(it)=>{const d=mv[it.a.id],cls=d>0?'up':d<0?'dn':'eq',sym=d>0?'▲':d<0?'▼':'=';
-    return `<div class="row${it.pos<=3?' top'+it.pos:''}"><div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
+    const fin=(R.k==='geral'&&it.pos<=FINALS)?' fin':'';
+    return `<div class="row${it.pos<=3?' top'+it.pos:''}${fin}"><div class="pos">${it.pos}</div><div class="ava">${ini(it.a.nome)}</div>
       <div class="meta"><b>${it.a.nome}</b><small>${R.sub(it.ag)}</small></div>
       <div class="val">${R.val(it.ag)}<small>${R.unit}</small></div>
       <div class="mv ${cls}">${sym}${d?Math.abs(d):''}</div></div>`;};
@@ -333,7 +340,12 @@ function renderRanking(){
   const podLabel = R.k==='faltas' ? 'os que mais batem' : R.t;
   leadEl.innerHTML=`<div class="cap-rank"><svg class="crown" viewBox="0 0 24 24" fill="#F6C445"><path d="M3 8l4 4 5-7 5 7 4-4v10H3z"/></svg> Pódio — ${podLabel}</div>
     <div class="podium">${podCol(top[1])}${podCol(top[0])}${podCol(top[2])}</div>`;
-  rowsEl.innerHTML=list.slice(3).map(rowHtml).join('');
+  let html='';
+  list.slice(3).forEach(it=>{
+    html+=rowHtml(it);
+    if(R.k==='geral' && it.pos===FINALS && list.length>FINALS) html+=`<div class="cutline">Zona das finais · top ${FINALS}</div>`;
+  });
+  rowsEl.innerHTML=html;
 }
 
 function renderRodadas(){
